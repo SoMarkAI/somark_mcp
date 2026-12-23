@@ -98,7 +98,7 @@ function stopMessage(app, status, payload) {
     const reason = reasonOf(payload);
     const again = text(app.loginAgain);
     if (status === 403 || reason === 'access_denied') {
-        return tr(`授权被取消，${again}`, `Authorization was cancelled. ${again}`);
+        return tr(`授权已取消，${again}`, `Authorization was cancelled. ${again}`);
     }
     if (status === 410 || reason === 'expired_token')
         return expiredMessage(app);
@@ -155,7 +155,7 @@ export async function waitForApproval(pending, opts = {}) {
         return draftFrom(app, origin, data);
     }
     if (opts.signal?.aborted) {
-        throw new BrowserAuthError(tr(`授权被取消，${app.loginAgain.zh}`, `Authorization was cancelled. ${app.loginAgain.en}`));
+        throw new BrowserAuthError(tr(`授权已取消，${app.loginAgain.zh}`, `Authorization was cancelled. ${app.loginAgain.en}`));
     }
     throw new BrowserAuthError(expiredMessage(app));
 }

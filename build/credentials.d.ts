@@ -36,12 +36,12 @@ export interface ServerCredentials extends Credentials {
     /** The address in effect is on another host than the one the session is for, so the session is not used. */
     blockedBy?: string;
 }
-/** The address in effect when it is the official API's. Undefined when there is none, or it is the free tier or a private deployment. */
+/** The address in effect when it is the official API's. Undefined when there is none, or it is the OXR Free API or a private deployment. */
 export declare function officialBaseUrl(session?: Session): string | undefined;
-/** The key in effect when it came with the official API. A key set next to the free tier or a private deployment never goes there. */
+/** The key in effect when it came with the official API. A key set next to the OXR Free API or a private deployment never goes there. */
 export declare function officialApiKey(session?: Session): ApiKey | undefined;
 export declare function gatherCredentials(): Promise<ServerCredentials>;
-/** The tier of the next request: the official API, the free tier or a private deployment. */
+/** The tier of the next request: the official API, the OXR Free API or a private deployment. */
 export declare function currentRoute(): Promise<Route>;
 export declare function apiBaseUrl({ use, session }: Credentials): string;
 //# sourceMappingURL=credentials.d.ts.map

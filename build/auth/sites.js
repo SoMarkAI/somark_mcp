@@ -2,11 +2,11 @@ import { BrowserAuthError } from './errors.js';
 import { detectLanguage } from './locale.js';
 export const SITE_ORIGINS = {
     cn: 'https://somark.cn',
-    ai: 'https://somark.ai',
+    global: 'https://somark.ai',
 };
 export const SITE_API_BASE_URLS = {
     cn: 'https://somark.cn/api/v1',
-    ai: 'https://somark.ai/api/v1',
+    global: 'https://somark.ai/api/v1',
 };
 const OFFICIAL_HOSTS = new Set([
     'somark.cn',
@@ -44,18 +44,30 @@ export function sameOrigin(left, right) {
 }
 export function siteForUrl(value) {
     const host = parseUrl(value)?.hostname ?? '';
-    return host === 'somark.ai' || host.endsWith('.somark.ai') ? 'ai' : 'cn';
+    return host === 'somark.ai' || host.endsWith('.somark.ai') ? 'global' : 'cn';
 }
 export function defaultSite() {
-    return detectLanguage() === 'en' ? 'ai' : 'cn';
+    return detectLanguage() === 'en' ? 'global' : 'cn';
 }
+/** `ai` is what earlier versions called the global site. Commands that say it keep working. */
 export function normalizeSite(value) {
     const choice = value.trim().toLowerCase();
     if (choice === 'cn' || choice === 'china')
         return 'cn';
-    if (choice === 'ai' || choice === 'global')
-        return 'ai';
+    if (choice === 'global' || choice === 'ai')
+        return 'global';
     return undefined;
+}
+/**
+ * How a site is written on this machine: in the credential store, the state file and the lock's name. Earlier
+ * versions wrote `ai` for the global site. Keeping that lets their logins go on working, also side by side.
+ */
+export function storedSite(site) {
+    return site === 'global' ? 'ai' : site;
+}
+/** The site for a value written by {@link storedSite}. */
+export function siteFromStored(value) {
+    return value === 'ai' ? 'global' : value;
 }
 /**
  * The authorization origin for a site. SOMARK_AUTH_ORIGIN overrides it for integration tests:

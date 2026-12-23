@@ -37,19 +37,19 @@ SoMark MCP Server 是一个基于 Model Context Protocol (MCP) 的服务器，�
     - 支持全局安装
 
 3. **凭证**:
-    - 默认走浏览器授权：`login` 工具返回链接和验证码，后台轮询，用户同意后会话存入系统凭据库
+    - 默认走浏览器授权：`login` 工具返回链接和请求码，后台轮询，用户同意后会话存入系统凭据库
     - 也支持环境变量 `SOMARK_API_KEY`
     - 登录和 API Key 同时存在时，用配置时间更晚的那一种
 
-4. **三档**（`src/tiers.ts`，与 CLI 的 `somark use` 一致）。只有一组配置：地址 `SOMARK_API_BASE_URL`、Key `SOMARK_API_KEY`，和 1.0 相同，档位由地址决定:
-    - 没设或官方地址：`auto`，官方 API，用登录或 `SOMARK_API_KEY`
-    - 免费档地址（`free-oxr.somark.cn` 或 `.ai`）：`oxr`，不带任何凭证。单文件 10 MB、20 页，只收 8 种格式；PDF 页数数不出来时拒绝上传
+4. **三种服务**（`src/tiers.ts`，与 CLI 的 `somark use` 一致）。只有一组配置：地址 `SOMARK_API_BASE_URL`、Key `SOMARK_API_KEY`，和 1.0 相同，用哪种服务由地址决定:
+    - 没设或官方地址：`api`，SoMark API，用登录或 `SOMARK_API_KEY`
+    - OXR Free API 地址（`free-oxr.somark.cn` 或 `.ai`）：`oxr`，不带任何凭证。单文件 10 MB、20 页，只收 8 种格式；PDF 页数数不出来时拒绝上传
     - 其他地址：`private`，私有化部署，带 `SOMARK_API_KEY`（设了的话）
-    - `SOMARK_API_KEY` 属于 `SOMARK_API_BASE_URL`，只发往这个地址：配在私有地址或免费档旁边时不会发往官网；登录不发往免费档和私有化部署
+    - `SOMARK_API_KEY` 属于 `SOMARK_API_BASE_URL`，只发往这个地址：配在私有化部署或 OXR Free API 旁边时不会发往 SoMark API；登录不发往 OXR Free API 和私有化部署
     - `use_mode`、`login`、`set_api_key` 在内存里整对替换地址和 Key（先删后写），重启失效：
         - `use_mode` 换到的地址不带 Key，除非就是 `SOMARK_API_BASE_URL`（这时 `SOMARK_API_KEY` 跟着回来）。`set_api_key` 设的 Key 在下一次切换时丢掉
         - `oxr` 按站点选地址：`SOMARK_API_BASE_URL`、登录或本机语言指向 somark.ai 时用 `.ai`，否则 `.cn`
-        - `login` 切回 `auto`；`set_api_key` 只换 Key、保留地址（私有部署时 Key 发往它，和 1.0 一样；免费档时换成官方 API）；`logout` 丢掉内存里的这一对，回到客户端配置
+        - `login` 切回 `api`；`set_api_key` 只换 Key、保留地址（私有化部署时 Key 发往它，和 1.0 一样；OXR Free API 时换成 SoMark API）；`logout` 丢掉内存里的这一对，回到客户端配置
     - 登录所在的地址（含 `SOMARK_AUTH_ORIGIN`）算官方 API，不能当私有地址
 
 ## 授权的安全边界
@@ -63,7 +63,7 @@ SoMark MCP Server 是一个基于 Model Context Protocol (MCP) 的服务器，�
 - 授权页的主机必须等于本次授权域且为 https。`SOMARK_AUTH_ORIGIN` 只允许 https，或回环上的 http
 - 后端 `/api/v2/integration_auth/requests` 只接受 `client_id`、`authorization_mode`、`device_label`、`device_id` 四个字段，多一个字段返回 400。还没升级的后端不认 `device_id`，返回 400 时去掉它重发一次
 - `device_id` 是首次登录时生成的随机编号，存在 `~/.somark/somark-mcp.json`，不含机器信息。后端据此认出同一台设备重新登录，原地覆盖原有授权，`session_id` 不变；这种情况下不再撤销旧会话
-- `set_api_key` 用于官方 API 时，先撤销本机的浏览器登录，再设置 Key；用于私有部署时不动登录
+- `set_api_key` 用于官方 API 时，先撤销本机的浏览器登录，再设置 Key；用于私有化部署时不动登录
 - 不要引导用户把 Key 或令牌粘贴到对话里
 
 应用编号默认是 `somark-mcp`，需要在后端登记后才能授权；可用 `SOMARK_CLIENT_ID` 覆盖。
@@ -79,7 +79,7 @@ SoMark MCP Server 是一个基于 Model Context Protocol (MCP) 的服务器，�
   - 中国大陆以外（含中国台湾、中国香港、中国澳门）: https://somark.ai/workbench/apikey
 - 购买 API 套餐:
   - 中国大陆: https://somark.cn/workbench/purchase
-  - 全球: https://somark.ai/studio/purchase
+  - 中国大陆以外（含中国台湾、中国香港、中国澳门）: https://somark.ai/studio/purchase
 
 ## 工具说明
 
@@ -97,7 +97,7 @@ SoMark MCP Server 是一个基于 Model Context Protocol (MCP) 的服务器，�
 
 ### use_mode
 
-切换档位（`auto` / `oxr` / `private`），`base_url` 只用于 `private`。只在用户明确要求时调用：档位决定文件上传到哪里。免费档没有 `/usage`，`get_usage` 直接报错。
+切换服务（`api` / `oxr` / `private`），`base_url` 只用于 `private`。只在用户明确要求时调用：服务决定文件上传到哪里。OXR Free API 没有 `/usage`，`get_usage` 直接报错。
 
 ### extract_document
 

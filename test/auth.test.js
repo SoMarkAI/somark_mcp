@@ -308,9 +308,21 @@ test('a session is never sent to another host', async () => {
     }
 })
 
+test('login offers the sites cn and global, and still takes ai', async () => {
+    const { client, call } = await connect({ SOMARK_API_KEY: KEY })
+    const { tools } = await client.listTools()
+    const schema = tools.find((tool) => tool.name === 'login').inputSchema
+    assert.deepEqual(schema.properties.region.enum, ['cn', 'global'])
+    assert.ok(!(schema.required ?? []).includes('region'))
+    assert.deepEqual(tools.find((tool) => tool.name === 'use_mode').inputSchema.properties.mode.enum, ['api', 'oxr', 'private'])
+    const result = await call('login', { region: 'ai', open_browser: false })
+    assert.ok(!result.isError, result.text)
+    assert.equal((await call('login', { region: 'us', open_browser: false })).isError, true)
+})
+
 test('login to the other site freezes SOMARK_API_BASE_URL', async () => {
     const { call } = await connect({ SOMARK_API_BASE_URL: 'https://somark.cn/api/v1' })
-    const result = await call('login', { region: 'ai', open_browser: false })
+    const result = await call('login', { region: 'global', open_browser: false })
     assert.equal(result.isError, false)
     assert.match(result.text, /SOMARK_API_BASE_URL/)
     assert.match(result.text, /Code: ABCD-EFGH/)
@@ -417,10 +429,10 @@ async function withPrivateBackends(count, body) {
     }
 }
 
-test('the free tier sends no credential, even with a login and a key', async () => {
+test('the OXR Free API sends no credential, even with a login and a key', async () => {
     await (await connect()).login()
     const { parse, call } = await connect({ SOMARK_API_BASE_URL: OXR, SOMARK_API_KEY: KEY, FAKE_OXR: backend.url })
-    assert.match((await call('auth_status')).text, /^✓ Ready: the free SoMark tier \(oxr\) at https:\/\/free-oxr\.somark\.cn\/api\/v1, set by SOMARK_API_BASE_URL/)
+    assert.match((await call('auth_status')).text, /^✓ Ready: the OXR Free API \(oxr\) at https:\/\/free-oxr\.somark\.cn\/api\/v1, set by SOMARK_API_BASE_URL/)
     const result = await parse()
     assert.equal(result.isError, false, result.text)
     const [request] = backend.parses()
@@ -429,7 +441,7 @@ test('the free tier sends no credential, even with a login and a key', async () 
     assert.equal(request.body.api_key, undefined)
 })
 
-test('the free tier refuses files over its limits before uploading, and has no usage', async () => {
+test('the OXR Free API refuses files over its limits before uploading, and has no usage', async () => {
     const { call } = await connect({ SOMARK_API_BASE_URL: OXR, FAKE_OXR: backend.url })
     const big = path.join(home, 'big.png')
     fs.writeFileSync(big, Buffer.alloc(10 * 1024 * 1024 + 1))
@@ -438,7 +450,7 @@ test('the free tier refuses files over its limits before uploading, and has no u
     for (const file of [big, long]) {
         const result = await call('extract_document', { file_path: file })
         assert.equal(result.isError, true)
-        assert.match(result.text, /The free tier takes .* was not uploaded/)
+        assert.match(result.text, /The OXR Free API takes .* was not uploaded/)
     }
     const usage = await call('get_usage')
     assert.equal(usage.isError, true)
@@ -477,7 +489,7 @@ test('use_mode to another address does not carry SOMARK_API_KEY', async () => {
     })
 })
 
-test('the private tier needs an address', async () => {
+test('a private deployment needs an address', async () => {
     const { call } = await connect({ SOMARK_API_KEY: KEY })
     const refused = await call('use_mode', { mode: 'private' })
     assert.equal(refused.isError, true)
@@ -488,7 +500,7 @@ test('the private tier needs an address', async () => {
 test('use_mode switches until a restart, and logging in switches back', async () => {
     await withPrivateBackends(1, async (own) => {
         const { call, parse } = await connect({ SOMARK_API_KEY: KEY, FAKE_OXR: backend.url })
-        // The free tier of the site the user is on: SOMARK_LANG=en here, so somark.ai.
+        // The OXR Free API of the site the user is on: SOMARK_LANG=en here, so somark.ai.
         assert.match((await call('use_mode', { mode: 'oxr' })).text, /^Switched to oxr[\s\S]*at https:\/\/free-oxr\.somark\.ai\/api\/v1, chosen with use_mode/)
         await parse()
         assert.equal(backend.parses()[0].body.api_key, undefined)
@@ -517,7 +529,7 @@ test('use_mode switches until a restart, and logging in switches back', async ()
     })
 })
 
-test('use_mode auto leaves the free tier and drops a key that was already set', async () => {
+test('use_mode api leaves the OXR Free API and drops a key that was already set', async () => {
     const { call } = await connect({ SOMARK_API_BASE_URL: OXR, SOMARK_API_KEY: KEY })
     const switched = await call('use_mode', { mode: 'api' })
     assert.equal(switched.isError, false)
@@ -541,9 +553,9 @@ test('SOMARK_API_KEY stays with SOMARK_API_BASE_URL, as in SoMark MCP 1.0', asyn
     assert.match((await call('auth_status')).text, /Not logged in/)
 })
 
-test('the free tier of somark.ai is the free tier too', async () => {
+test('the OXR Free API of somark.ai counts too', async () => {
     const { call, parse } = await connect({ SOMARK_API_BASE_URL: 'https://free-oxr.somark.ai/api/v1', SOMARK_API_KEY: KEY, FAKE_OXR: backend.url })
-    assert.match((await call('auth_status')).text, /^✓ Ready: the free SoMark tier \(oxr\) at https:\/\/free-oxr\.somark\.ai\/api\/v1, set by SOMARK_API_BASE_URL/)
+    assert.match((await call('auth_status')).text, /^✓ Ready: the OXR Free API \(oxr\) at https:\/\/free-oxr\.somark\.ai\/api\/v1, set by SOMARK_API_BASE_URL/)
     assert.equal((await parse()).isError, false)
     assert.equal(backend.parses()[0].body.api_key, undefined)
 })
@@ -601,4 +613,48 @@ test('PDF pages are counted in plain and compressed page trees', async () => {
     }
     assert.equal(pdfPageCount(fs.readFileSync(PDF)), 1)
     assert.equal(pdfPageCount(Buffer.from('%PDF-1.7\n')), undefined)
+})
+
+test('word tracing is sent only when asked, turns on json and keeps the result compact', async () => {
+    const { call } = await connect({ SOMARK_API_KEY: 'sk-from-env-123', SOMARK_API_BASE_URL: `${backend.url}/api/v1` })
+    const args = { file_path: PDF, output_formats: ['markdown'] }
+
+    await call('extract_document', args)
+    const [plain] = backend.parses()
+    assert.equal(plain.body.output_formats, 'markdown')
+    assert.equal('enable_word_tracing' in JSON.parse(plain.body.feature_config), false)
+
+    const chars = [[0, 1, 10, 20, 30, 40]]
+    backend.parseReplies.push({
+        task_id: 't2',
+        status: 'SUCCESS',
+        result: { file_name: 'test.pdf', outputs: { markdown: '# A', json: { pages: [{ blocks: [{ content: 'A', chars }] }] } } },
+    })
+    const traced = await call('extract_document', { ...args, feature_config: { enable_word_tracing: true } })
+    const request = backend.parses()[1]
+    assert.equal(request.body.output_formats, 'json')
+    assert.equal(JSON.parse(request.body.feature_config).enable_word_tracing, true)
+    assert.ok(traced.text.includes('"chars":[[0,1,10,20,30,40]]'))
+    assert.equal(traced.text.includes('Note: word tracing'), false)
+
+    const empty = await call('extract_document', { ...args, feature_config: { enable_word_tracing: true } })
+    assert.ok(empty.text.includes('Parsed'))
+})
+
+test('page rotation is explicitly off for the official API, and left out for a private deployment unless asked', async () => {
+    const rotate = (request) => JSON.parse(request.body.feature_config).enable_page_rotate
+    const on = { file_path: PDF, feature_config: { enable_page_rotate: true } }
+
+    const official = await connect({ SOMARK_API_KEY: 'sk-from-env-123', SOMARK_API_BASE_URL: `${backend.url}/api/v1` })
+    await official.parse()
+    await official.call('extract_document', on)
+    assert.deepEqual(backend.parses().map(rotate), [false, true])
+
+    await withPrivateBackends(1, async (own) => {
+        const target = Array.isArray(own) ? own[0] : own
+        const { parse, call } = await connect({ SOMARK_API_KEY: PRIVATE_KEY, SOMARK_API_BASE_URL: `${target.url}/api/v1` })
+        await parse()
+        await call('extract_document', on)
+        assert.deepEqual(target.parses().map(rotate), [undefined, true])
+    })
 })
