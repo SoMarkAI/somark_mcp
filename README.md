@@ -32,7 +32,7 @@ Buy an API plan: [somark.cn/workbench/purchase](https://somark.cn/workbench/purc
 - The site follows `SOMARK_API_BASE_URL` when it is set, otherwise the machine's language (Chinese: somark.cn; otherwise somark.ai). Ask your assistant to log in to the other one to override it.
 - Your assistant should never ask you to paste a key or a token into the chat.
 
-**Using an API key instead.** On a machine without a credential store (a container, for example), set `SOMARK_API_KEY` in the MCP client configuration. Get a key at [somark.cn/workbench/apikey](https://somark.cn/workbench/apikey) (mainland China) or [somark.ai/workbench/apikey](https://somark.ai/workbench/apikey) (outside mainland China, including Taiwan, China; Hong Kong, China; Macau, China).
+**Using an API key instead.** On a machine without a credential store (a container, for example), set `SOMARK_API_KEY` in the MCP client configuration. Get a key at [somark.cn/workbench/apikey](https://somark.cn/workbench/apikey) (mainland China) or [somark.ai/Studio/apikey](https://somark.ai/Studio/apikey) (outside mainland China, including Taiwan, China; Hong Kong, China; Macau, China).
 
 ```json
 "env": {
