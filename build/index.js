@@ -20,7 +20,7 @@ import { beginLogin, cancelLogin, loginOutcome, runningLogin, waitForLogin } fro
 import { OXR_BASE_URLS, OXR_LIMITS, oxrRefusal, privateUrlProblem, stripSlashes, tierOf } from './tiers.js';
 // Server configuration
 const SERVER_NAME = 'somark_mcp';
-const SERVER_VERSION = '1.1.0';
+const SERVER_VERSION = '1.2.0';
 // SoMark API configuration
 const MAX_SYNC_FILE_SIZE_BYTES = 200 * 1024 * 1024;
 /**

@@ -59,6 +59,28 @@
 | `somark.cn`   | `https://somark.cn/api/v1`  | `https://somark.cn`       | `https://docs.somark.cn`     | [somark.cn/workbench/purchase](https://somark.cn/workbench/purchase) |
 | `somark.ai`   | `https://somark.ai/api/v1`  | `https://somark.ai`       | `https://docs.somark.ai`     | [somark.ai/studio/purchase](https://somark.ai/studio/purchase) |
 
+## OXR Free API 与私有化部署
+
+文档会发往以下三种服务之一，与 SoMark CLI 的 `somark use` 一致。只有一组地址和 Key，即 `SOMARK_API_BASE_URL` 和 `SOMARK_API_KEY`，使用哪种服务由地址决定：
+
+| `SOMARK_API_BASE_URL` | 文档发往 | 凭据 |
+| --- | --- | --- |
+| 未设置，或 SoMark 官方地址 | SoMark API | 登录或 `SOMARK_API_KEY` |
+| `https://free-oxr.somark.cn/api/v1`（或 `.ai`） | OXR Free API | 不需要。单个文件不超过 10 MB、20 页，仅支持 PDF、PNG、JPG、JPEG、BMP、TIF、TIFF、WebP |
+| 其他地址 | 你的私有化部署 | `SOMARK_API_KEY`（部署需要时） |
+
+```json
+"env": {
+    "SOMARK_API_BASE_URL": "https://your-host/api/v1",
+    "SOMARK_API_KEY": "your-private-key"
+}
+```
+
+- `SOMARK_API_KEY` 属于 `SOMARK_API_BASE_URL`，只发往该地址：与私有化部署一起配置时，不会发往 SoMark API。登录会话也不会发往 OXR Free API 或私有化部署。
+- 也可以让助手临时切换服务（`use_mode` 工具），服务重启后失效。切换时地址和 Key 一起替换：新地址不带 Key，除非它就是 `SOMARK_API_BASE_URL`；用 `set_api_key` 设置的 Key 会在下一次切换时丢弃。
+- 登录会切回 SoMark API，同样在服务重启后失效；退出登录则恢复客户端配置。
+- 这两个环境变量与 SoMark MCP 1.0 相同，原有配置可以继续使用。
+
 ## 可选解析功能
 
 两个功能默认都关闭，只有你提出要求时 AI 才会打开。大多数文档不需要。
@@ -106,11 +128,22 @@
 
 ### `set_api_key`
 
-在服务重启前使用一个 API Key。请优先使用 `login`，或在客户端配置里设置 `SOMARK_API_KEY`：传给这个工具的 Key 会出现在对话里。
+在服务重启前改用指定的 API Key。当前使用私有化部署时，Key 发往该部署；否则用于 SoMark API，并取代浏览器登录。请优先使用 `login`，或在客户端配置里设置 `SOMARK_API_KEY`：传给这个工具的 Key 会出现在对话里。
 
 | 参数      | 类型   | 必填 | 说明                |
 | --------- | ------ | ---- | ------------------- |
 | `api_key` | string | 是   | 你的 SoMark API Key |
+
+### `use_mode`
+
+在服务重启前切换使用的服务。只有你要求切换时，助手才会调用。
+
+| 参数       | 类型                          | 必填 | 说明 |
+| ---------- | ----------------------------- | ---- | ---- |
+| `mode`     | `"api" \| "oxr" \| "private"` | 是   | `api`：SoMark API。`oxr`：OXR Free API。`private`：私有化部署 |
+| `base_url` | string                        | 否   | 仅用于 `private`，且此时必填：私有化部署的 API 地址。不会沿用之前的地址 |
+
+`oxr` 使用你所在站点的 OXR Free API：`SOMARK_API_BASE_URL`、登录或系统语言指向 somark.ai 时用 `free-oxr.somark.ai`，否则用 `free-oxr.somark.cn`。
 
 ### `extract_document`
 
