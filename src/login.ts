@@ -26,7 +26,7 @@ export function loginOutcome(): string | undefined {
 
 /** Start a login, or return the one already waiting for approval. */
 export async function beginLogin(region: Site | undefined, label: string | undefined): Promise<{ pending: PendingAuthorization; isNew: boolean }> {
-    // Only an official address says which site to log in to. Over a private deployment or the free tier,
+    // Only an official address says which site to log in to. Over a private deployment or the OXR Free API,
     // the login switches to the official API until a restart, the way a tier chosen with use_mode does.
     const existing = await sessions.load()
     const configured = configuredBaseUrl()

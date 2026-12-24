@@ -1,8 +1,8 @@
 /**
  * Where requests go, like `somark use` in the SoMark CLI. There is one address and one key (credentials.ts),
  * and the address decides the tier:
- * - none, or an official SoMark address: auto, the official API with the login or the key;
- * - the free tier's address: oxr, no credential, at most 10 MB and 20 pages per file;
+ * - none, or an official SoMark address: api, the official SoMark API with the login or the key;
+ * - an OXR Free API address: oxr, no credential, at most 10 MB and 20 pages per file;
  * - any other address: private, a private deployment, with the key when there is one.
  * The login never goes to oxr or a private deployment.
  */
@@ -10,10 +10,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { constants, inflateSync } from 'zlib';
 import { isOfficialApiUrl, parseUrl, sameOrigin } from './auth/sites.js';
-/** The free tier of each site: somark.ai serves it outside mainland China. */
+/** The OXR Free API of each site: somark.ai serves it outside mainland China. */
 export const OXR_BASE_URLS = {
     cn: 'https://free-oxr.somark.cn/api/v1',
-    ai: 'https://free-oxr.somark.ai/api/v1',
+    global: 'https://free-oxr.somark.ai/api/v1',
 };
 export const OXR_MAX_BYTES = 10 * 1024 * 1024;
 export const OXR_MAX_PAGES = 20;
@@ -32,7 +32,7 @@ export function privateUrlProblem(value) {
         return `A private deployment address must start with http:// or https://: ${value}`;
     }
     if (isOfficialApiUrl(`https://${url.hostname}`) || isOxrUrl(value)) {
-        return `${value} is an official SoMark address, not a private deployment. Use api for the official API, oxr for the free tier.`;
+        return `${value} belongs to an official SoMark service and cannot be used as a private deployment. Use mode api for the SoMark API or mode oxr for the OXR Free API.`;
     }
     return undefined;
 }
@@ -44,17 +44,17 @@ export function isOfficialTarget(url, session) {
 /** The tier an address stands for. No address is the official API. */
 export function tierOf(url, session) {
     if (!url)
-        return 'auto';
+        return 'api';
     if (isOxrUrl(url))
         return 'oxr';
-    return isOfficialTarget(url, session) ? 'auto' : 'private';
+    return isOfficialTarget(url, session) ? 'api' : 'private';
 }
 /** The tier of the next request, and for a private deployment its address and key. */
 export function route({ baseUrl, key, session }) {
     const url = baseUrl ? stripSlashes(baseUrl) || undefined : undefined;
     const tier = tierOf(url, session);
-    if (!url || tier === 'auto') {
-        return { tier: 'auto', baseUrl: url };
+    if (!url || tier === 'api') {
+        return { tier: 'api', baseUrl: url };
     }
     if (tier === 'oxr') {
         return { tier, baseUrl: url };
@@ -62,25 +62,25 @@ export function route({ baseUrl, key, session }) {
     const problem = privateUrlProblem(url);
     return problem ? { tier, problem } : { tier, baseUrl: url, key };
 }
-/** Why the free tier does not take this file, or undefined when it does. The tier would not parse all of it. */
+/** Why the OXR Free API does not take this file, or undefined when it does. It would not parse all of it. */
 export function oxrRefusal(filePath) {
-    const login = "To parse it, log in with the 'login' tool and use the official API.";
+    const login = "To parse it, log in with the 'login' tool and use the SoMark API.";
     const extension = path.extname(filePath).toLowerCase();
     if (!OXR_EXTENSIONS.includes(extension)) {
-        return `The free tier does not take ${extension || 'files without an extension'}; only PDF, PNG, JPG, JPEG, BMP, TIF, TIFF and WebP. ${login}`;
+        return `The OXR Free API does not take ${extension || 'files without an extension'}; only PDF, PNG, JPG, JPEG, BMP, TIF, TIFF and WebP. ${login}`;
     }
     const size = fs.statSync(filePath).size;
     if (size > OXR_MAX_BYTES) {
-        return `The free tier takes files up to 10 MB; this one is ${(size / 1024 / 1024).toFixed(2)} MB and was not uploaded. ${login}`;
+        return `The OXR Free API takes files up to 10 MB; this one is ${(size / 1024 / 1024).toFixed(2)} MB and was not uploaded. ${login}`;
     }
     if (extension !== '.pdf')
         return undefined;
     const pages = pdfPageCount(fs.readFileSync(filePath));
     if (pages === undefined) {
-        return `The free tier takes up to 20 pages per file, and the page count of this PDF could not be read. It was not uploaded. ${login}`;
+        return `The OXR Free API takes up to 20 pages per file, and the page count of this PDF could not be read. It was not uploaded. ${login}`;
     }
     if (pages > OXR_MAX_PAGES) {
-        return `The free tier takes up to 20 pages per file; this PDF has ${pages}. It was not uploaded. ${login}`;
+        return `The OXR Free API takes up to 20 pages per file; this PDF has ${pages}. It was not uploaded. ${login}`;
     }
     return undefined;
 }

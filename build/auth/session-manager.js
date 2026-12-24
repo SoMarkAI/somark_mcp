@@ -5,7 +5,7 @@ import { text, tr } from './locale.js';
 import { withLock } from './lock.js';
 import { dataOf, postJson, reasonOf } from './request.js';
 import { nowSeconds, sessionFromDraft, SessionStore } from './session.js';
-import { resolveAuthOrigin } from './sites.js';
+import { resolveAuthOrigin, siteFromStored, storedSite } from './sites.js';
 import { StateFile, stateDir } from './state.js';
 /** Renew when the access token has less than this left. */
 const REFRESH_MARGIN_SECONDS = 30;
@@ -54,7 +54,7 @@ export class SessionManager {
                 }
                 store.save(session);
                 this.state.update(state => {
-                    state.sessions = { ...state.sessions, [this.app.clientId]: site };
+                    state.sessions = { ...state.sessions, [this.app.clientId]: storedSite(site) };
                 });
                 if (oldSite && oldSite !== site)
                     store.delete(oldSite, this.app.clientId);
@@ -62,7 +62,7 @@ export class SessionManager {
         }
         catch {
             // The server already issued this session, but nothing on this machine can use it.
-            throw new SessionStoreError(tr(`授权已完成，但无法保存到系统凭据库。请到工作台撤销这次授权，或${this.fallbackZh()}。`, `Authorization completed, but it could not be saved to the system credential store. Revoke it in the workbench. ${this.app.useApiKey.en}`));
+            throw new SessionStoreError(tr(`授权已完成，但登录信息未能保存到系统凭据库。请在工作台撤销本次授权，或${this.fallbackZh()}。`, `Authorization completed, but it could not be saved to the system credential store. Revoke it in the workbench. ${this.app.useApiKey.en}`));
         }
         let previousRevoked = true;
         for (const old of replaced) {
@@ -116,7 +116,7 @@ export class SessionManager {
     }
     savedSite() {
         const site = this.state.read().sessions?.[this.app.clientId];
-        return typeof site === 'string' && site ? site : undefined;
+        return typeof site === 'string' && site ? siteFromStored(site) : undefined;
     }
     async current(session) {
         const stored = (await this.openStore(this.app)).load(session.site, session.clientId);
@@ -125,7 +125,7 @@ export class SessionManager {
         return stored;
     }
     async refresh(session) {
-        const origin = resolveAuthOrigin(session.site === 'ai' ? 'ai' : 'cn');
+        const origin = resolveAuthOrigin(session.site === 'global' ? 'global' : 'cn');
         return this.locked(session.site, async () => {
             const store = await this.openStore(this.app);
             const current = store.load(session.site, session.clientId);
@@ -168,12 +168,12 @@ export class SessionManager {
     }
     /** Login, refresh and logout all rewrite the stored session, so only one of them runs at a time. */
     locked(site, action) {
-        const name = `refresh-${this.app.service}-${site}-${this.app.clientId}.lock`.replace(/[^\w.-]/g, '-');
+        const name = `refresh-${this.app.service}-${storedSite(site)}-${this.app.clientId}.lock`.replace(/[^\w.-]/g, '-');
         return withLock(path.join(this.dir, name), action);
     }
     async revoke(session) {
         try {
-            const origin = resolveAuthOrigin(session.site === 'ai' ? 'ai' : 'cn');
+            const origin = resolveAuthOrigin(session.site === 'global' ? 'global' : 'cn');
             const { status, payload } = await this.post(`${origin}/api/v2/integration_auth/revoke`, {
                 client_id: session.clientId,
                 refresh_token: session.refreshToken,
@@ -198,7 +198,7 @@ export class SessionManager {
     }
     disabledMessage() {
         const { clientId, useApiKey } = this.app;
-        return tr(`应用 ${clientId} 已被停用，暂时无法续期。请稍后再试，或${this.fallbackZh()}`, `The application ${clientId} is disabled and cannot be renewed right now. Try again later. ${useApiKey.en}`);
+        return tr(`应用 ${clientId} 已被停用，暂时无法续期。请稍后重试，或${this.fallbackZh()}`, `The application ${clientId} is disabled and cannot be renewed right now. Try again later. ${useApiKey.en}`);
     }
     /** Reasons after which the backend will never renew this session again. */
     terminalMessage(reason) {

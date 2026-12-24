@@ -20,7 +20,7 @@ import { beginLogin, cancelLogin, loginOutcome, runningLogin, waitForLogin } fro
 import { OXR_BASE_URLS, OXR_LIMITS, oxrRefusal, privateUrlProblem, stripSlashes, tierOf } from './tiers.js';
 // Server configuration
 const SERVER_NAME = 'somark_mcp';
-const SERVER_VERSION = '1.1.0';
+const SERVER_VERSION = '1.2.0';
 // SoMark API configuration
 const MAX_SYNC_FILE_SIZE_BYTES = 200 * 1024 * 1024;
 /**
@@ -61,8 +61,8 @@ const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, {
         "IMPORTANT: Before using extract_document, call auth_status. If it reports that the user is not logged in, call 'login': it opens the user's browser " +
         'and returns a link and a code. Show both to the user, ask them to check that the page shows the same code and to approve, then call auth_status with ' +
         'wait_seconds. NEVER ask the user to paste an API key or any other credential into the chat.\n\n' +
-        'Requests go to one tier: the official API (auto, the default), the free tier (oxr: no login, small files) or a private deployment. ' +
-        'auth_status shows which one. Call use_mode only when the user explicitly asks to switch: the tier decides where their files are uploaded.',
+        'Requests go to one of three services: the SoMark API (api, the default), the OXR Free API (oxr: no login, small files) or a private deployment (private). ' +
+        'auth_status shows which one. Call use_mode only when the user explicitly asks to switch: the service decides where their files are uploaded.',
 });
 function textResult(text) {
     return { content: [{ type: 'text', text }] };
@@ -94,13 +94,13 @@ function envKeySet() {
 /** What the server would use for the next request, and what to do when that is nothing. */
 async function describeStatus() {
     const way = await currentRoute();
-    if (way.tier !== 'auto') {
+    if (way.tier !== 'api') {
         const source = TIER_SOURCES[pairSource()];
         if ('problem' in way) {
             return `✗ Not ready. ${way.problem}`;
         }
         if (way.tier === 'oxr') {
-            return `✓ Ready: the free SoMark tier (oxr) at ${way.baseUrl}, ${source}. No login needed.\nLimits: ${OXR_LIMITS}.`;
+            return `✓ Ready: the OXR Free API (oxr) at ${way.baseUrl}, ${source}. No login needed.\nLimits: ${OXR_LIMITS}.`;
         }
         const key = way.key ? `with the API key ${maskKey(way.key)}` : 'without an API key';
         const heldBack = !way.key && envKeySet() ? `\n${KEY_HELD_BACK}` : '';
@@ -144,10 +144,10 @@ server.registerTool('login', {
         'the login completes in the background once the user approves. Show both to the user, then call auth_status with wait_seconds. ' +
         'The session is kept in the system credential store, so one login lasts up to 30 days.',
     inputSchema: z.object({
+        // Earlier versions called the global site `ai`. It still works, but the schema no longer offers it.
         region: z
-            .enum(['cn', 'ai'])
-            .optional()
-            .describe("SoMark site: cn (somark.cn, mainland China) or ai (somark.ai, elsewhere). Omit unless the user asks for one; the default follows SOMARK_API_BASE_URL, then the machine's language"),
+            .preprocess((value) => (value === 'ai' ? 'global' : value), z.enum(['cn', 'global']).optional())
+            .describe("SoMark site: cn (somark.cn, mainland China) or global (somark.ai, outside mainland China). Omit unless the user asks for one; the default follows SOMARK_API_BASE_URL, then the machine's language"),
         open_browser: z.boolean().optional().describe('Open the page in the default browser of the machine this server runs on. Default true'),
         device_label: z.string().optional().describe("Name for this device in the user's authorization list. Defaults to the machine's name"),
     }),
@@ -255,7 +255,7 @@ server.registerTool('set_api_key', {
         return errorResult('Error setting API key: API key cannot be empty');
     }
     // The key replaces the key in effect and keeps the address, as in SoMark MCP 1.0: next to a private
-    // deployment it goes there. Next to the free tier, which takes no key, it is for the official API.
+    // deployment it goes there. Next to the OXR Free API, which takes no key, it is for the official API.
     const { baseUrl } = currentPair();
     const session = await sessions.load();
     const tier = tierOf(baseUrl, session);
@@ -266,7 +266,7 @@ server.registerTool('set_api_key', {
     // Switching to an API key ends the browser login first, so the workbench does not list an unused authorization.
     await cancelLogin();
     const { hadSession, revoked } = await sessions.logout();
-    writePair(tier === 'auto' ? baseUrl : undefined, key);
+    writePair(tier === 'api' ? baseUrl : undefined, key);
     const lines = ['✓ API key set until this server restarts. extract_document will use it.'];
     if (hadSession) {
         lines.push(revoked
@@ -277,45 +277,44 @@ server.registerTool('set_api_key', {
 });
 /**
  * Tool: use_mode
- * Choose the tier for as long as this server runs
+ * Choose the service for as long as this server runs
  */
 server.registerTool('use_mode', {
-    title: 'Choose the SoMark API',
+    title: 'Choose the SoMark Service',
     description: "Choose where documents are sent, until this server restarts. 'api': the official SoMark API with the login or an API key (the default). " +
-        `'oxr': the free tier, no login, ${OXR_LIMITS}. 'private': the user's private deployment. ` +
-        'Only when the user explicitly asks to switch: the tier decides where their files are uploaded. ' +
+        `'oxr': the OXR Free API, no login, ${OXR_LIMITS}. 'private': the user's private deployment. ` +
+        'Only when the user explicitly asks to switch: the service decides where their files are uploaded. ' +
         'For a lasting choice the user sets SOMARK_API_BASE_URL (and SOMARK_API_KEY, if the address needs one) in the MCP client configuration. ' +
         'A switch drops the login and the key. Values already in SOMARK_API_BASE_URL and SOMARK_API_KEY are ignored until the user changes them.',
     inputSchema: z.object({
-        mode: z.enum(['api', 'oxr', 'private']).describe('The tier. api is the official SoMark API'),
+        mode: z.enum(['api', 'oxr', 'private']).describe('api: the official SoMark API. oxr: the OXR Free API. private: a private deployment'),
         base_url: z
             .string()
             .optional()
             .describe('Only for private: the API address the user gives, such as https://their-host/api/v1. Required. A previous address is not reused'),
     }),
 }, async ({ mode, base_url }) => {
-    const internal = mode === 'api' ? 'auto' : mode;
     const address = base_url?.trim();
     if (address && mode !== 'private') {
-        return errorResult('base_url is only for the private tier.');
+        return errorResult('base_url is only for a private deployment (mode private).');
     }
     const session = await sessions.load();
     const configured = configuredBaseUrl();
     const current = await currentRoute();
-    if (internal === current.tier && !(mode === 'private' && address && stripSlashes(address) !== ('baseUrl' in current ? current.baseUrl : undefined))) {
+    if (mode === current.tier && !(mode === 'private' && address && stripSlashes(address) !== ('baseUrl' in current ? current.baseUrl : undefined))) {
         if (mode === 'api' && !session && !configuredPair().key) {
             return errorResult("Not logged in to SoMark and no API key. Call the 'login' tool.");
         }
         return textResult(`Already using ${mode}.\n\n${await describeStatus()}`);
     }
-    // Switching tier or private address drops the login and the key. The old environment values stay frozen.
+    // Switching service or private address drops the login and the key. The old environment values stay frozen.
     if (mode === 'private') {
         const target = address ? stripSlashes(address) : undefined;
         if (!target) {
-            return errorResult('The private tier needs an address. Ask the user for it and pass it as base_url. The previous address and key are not reused.');
+            return errorResult('A private deployment needs an address. Ask the user for it and pass it as base_url. The previous address and key are not reused.');
         }
         const problem = privateUrlProblem(target) ??
-            (tierOf(target, session) === 'private' ? undefined : `${target} is the address of the official API, not a private deployment. Use api.`);
+            (tierOf(target, session) === 'private' ? undefined : `${target} is the address of the SoMark API, not a private deployment. Use mode api.`);
         if (problem) {
             return errorResult(problem);
         }
@@ -389,7 +388,10 @@ server.registerTool('get_usage', {
 server.registerTool('extract_document', {
     title: 'Extract Document',
     description: "Use SoMark's document parsing API to parse PDF or image files (PNG, JPG, JPEG, BMP, TIFF, JP2, DIB, PPM, PGM, PBM, GIF, HEIC, HEIF, WebP, XPM, TGA, DDS, XBM) into Markdown, JSON. " +
-        'Parameters: file_path (required), output_formats (optional: json/markdown), element_formats (optional: image/formula/table/cs rendering), feature_config (optional: cross_page/title/header_footer options). ' +
+        'Parameters: file_path (required), output_formats (optional: json/markdown), element_formats (optional: image/formula/table/cs rendering), feature_config (optional: cross_page/title/header_footer/word_tracing/page_rotate options). ' +
+        'Page rotation (enable_page_rotate, off by default, only when the user asks for it or says pages are sideways or upside down) turns pages upright before parsing. ' +
+        'Word tracing (enable_word_tracing, off by default, only when the user asks for character or word positions) adds `chars` to text blocks of the JSON output: ' +
+        '[start, end, x1, y1, x2, y2], where start and end are a UTF-16 half-open range in that block\'s content and the box is in page_size pixels. It makes the result several times larger. ' +
         'REMINDER: Each call consumes API quota. If the user has not specified an output file, ask where to save the result before parsing.',
     inputSchema: z.object({
         file_path: z.string().describe('Absolute path to the PDF or image file to parse'),
@@ -416,6 +418,14 @@ server.registerTool('extract_document', {
             enable_table_image: z.boolean().optional(),
             enable_image_understanding: z.boolean().optional(),
             keep_header_footer: z.boolean().optional(),
+            enable_word_tracing: z
+                .boolean()
+                .optional()
+                .describe('Character-level coordinates (chars) in the JSON output. Default false. Turns on the json output format'),
+            enable_page_rotate: z
+                .boolean()
+                .optional()
+                .describe('Turn sideways or upside-down pages upright before parsing. Default false. Coordinates still refer to the page as it is in the original file; `orientation` of the page in the JSON output has the angle'),
         })
             .optional()
             .describe('Extraction options'),
@@ -453,13 +463,20 @@ server.registerTool('extract_document', {
         if (!allowedExtensions.includes(ext)) {
             throw new Error(`Unsupported file format: ${ext}. Supported formats: PDF, PNG, JPG, JPEG, BMP, TIFF, JP2, DIB, PPM, PGM, PBM, GIF, HEIC, HEIF, WebP, XPM, TGA, DDS, XBM`);
         }
-        const normalizedOutputFormats = output_formats && output_formats.length > 0 ? output_formats : ['json', 'markdown'];
+        const wordTracing = feature_config?.enable_word_tracing === true;
+        const requestedFormats = output_formats && output_formats.length > 0 ? output_formats : ['json', 'markdown'];
+        // `chars` only exists in the JSON output, so tracing asks for it too.
+        const normalizedOutputFormats = wordTracing && !requestedFormats.includes('json') ? [...requestedFormats, 'json'] : requestedFormats;
         const normalizedElementFormats = {
             image: element_formats?.image ?? 'url',
             formula: element_formats?.formula ?? 'latex',
             table: element_formats?.table ?? 'html',
             cs: element_formats?.cs ?? 'image',
         };
+        const { tier } = await currentRoute();
+        // Off has to be said: the server may rotate by default. A private deployment may be too old to know the key,
+        // so it only gets a value the caller chose.
+        const pageRotate = feature_config?.enable_page_rotate ?? (tier === 'private' ? undefined : false);
         const normalizedFeatureConfig = {
             enable_text_cross_page: feature_config?.enable_text_cross_page ?? false,
             enable_table_cross_page: feature_config?.enable_table_cross_page ?? false,
@@ -468,8 +485,11 @@ server.registerTool('extract_document', {
             enable_table_image: feature_config?.enable_table_image ?? true,
             enable_image_understanding: feature_config?.enable_image_understanding ?? true,
             keep_header_footer: feature_config?.keep_header_footer ?? false,
+            // Sent only when on, so a server without the feature sees the same request as before.
+            ...(wordTracing ? { enable_word_tracing: true } : {}),
+            ...(pageRotate === undefined ? {} : { enable_page_rotate: pageRotate }),
         };
-        if ((await currentRoute()).tier === 'oxr') {
+        if (tier === 'oxr') {
             const refusal = oxrRefusal(file_path);
             if (refusal) {
                 throw new Error(refusal);
@@ -549,7 +569,12 @@ server.registerTool('extract_document', {
             responseText += `\n--- Markdown ---\n\n${markdownContent}`;
         }
         if (hasJsonContent) {
-            responseText += `\n\n--- JSON ---\n\n\`\`\`json\n${JSON.stringify(jsonContent, null, 2)}\n\`\`\``;
+            // Indented, the six numbers of every character would each take a line.
+            const jsonText = wordTracing ? JSON.stringify(jsonContent) : JSON.stringify(jsonContent, null, 2);
+            if (wordTracing && !jsonText.includes('"chars":')) {
+                responseText += `\n\nNote: word tracing was requested but the result has no \`chars\`. This deployment or file type may not support it.`;
+            }
+            responseText += `\n\n--- JSON ---\n\n\`\`\`json\n${jsonText}\n\`\`\``;
         }
         return {
             content: [

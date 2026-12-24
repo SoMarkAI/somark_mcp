@@ -59,14 +59,14 @@ Related addresses for each region:
 | `somark.cn`   | `https://somark.cn/api/v1` | `https://somark.cn`  | `https://docs.somark.cn`  | [somark.cn/workbench/purchase](https://somark.cn/workbench/purchase) |
 | `somark.ai`   | `https://somark.ai/api/v1` | `https://somark.ai`  | `https://docs.somark.ai`  | [somark.ai/studio/purchase](https://somark.ai/studio/purchase) |
 
-## Free Tier and Private Deployments
+## OXR Free API and Private Deployments
 
-Documents go to one of three tiers, as with `somark use` in the SoMark CLI. There is one address and one key, `SOMARK_API_BASE_URL` and `SOMARK_API_KEY`, and the address decides the tier:
+Documents go to one of three services, as with `somark use` in the SoMark CLI. There is one address and one key, `SOMARK_API_BASE_URL` and `SOMARK_API_KEY`, and the address decides the service:
 
 | `SOMARK_API_BASE_URL`                        | Where documents go          | Credential                                          |
 | -------------------------------------------- | --------------------------- | --------------------------------------------------- |
 | Not set, or an official SoMark address       | The official SoMark API     | The login or `SOMARK_API_KEY`                       |
-| `https://free-oxr.somark.cn/api/v1` (or `.ai`) | The free tier             | None. Up to 10 MB and 20 pages per file; PDF, PNG, JPG, JPEG, BMP, TIF, TIFF and WebP only |
+| `https://free-oxr.somark.cn/api/v1` (or `.ai`) | The OXR Free API          | None. Up to 10 MB and 20 pages per file; PDF, PNG, JPG, JPEG, BMP, TIF, TIFF and WebP only |
 | Any other address                            | Your private deployment     | `SOMARK_API_KEY`, if the deployment needs one       |
 
 ```json
@@ -76,7 +76,20 @@ Documents go to one of three tiers, as with `somark use` in the SoMark CLI. Ther
 }
 ```
 
-`SOMARK_API_KEY` belongs to `SOMARK_API_BASE_URL` and goes only there: set next to a private deployment it never reaches the official API, and the login never goes to the free tier or a private deployment. You can also ask your assistant to switch tiers until the server restarts (the `use_mode` tool). A switch replaces the address and the key together: an address chosen there gets no key unless it is `SOMARK_API_BASE_URL`, and a key set with `set_api_key` is dropped by the next switch. Logging in switches back to the official API, also until the server restarts; logging out goes back to the client configuration. These are the same two variables as SoMark MCP 1.0, so earlier setups keep working.
+`SOMARK_API_KEY` belongs to `SOMARK_API_BASE_URL` and goes only there: set next to a private deployment it never reaches the official API, and the login never goes to the OXR Free API or a private deployment. You can also ask your assistant to switch services until the server restarts (the `use_mode` tool). A switch replaces the address and the key together: an address chosen there gets no key unless it is `SOMARK_API_BASE_URL`, and a key set with `set_api_key` is dropped by the next switch. Logging in switches back to the official API, also until the server restarts; logging out goes back to the client configuration. These are the same two variables as SoMark MCP 1.0, so earlier setups keep working.
+
+## Optional Parsing Features
+
+Both are off by default, and your assistant turns them on only when you ask. Most documents need neither.
+
+| Feature | Ask for it when | What to say | What changes |
+| --- | --- | --- | --- |
+| Page rotation (`enable_page_rotate`) | Scanned or photographed pages are sideways or upside down, or the parsed text comes out garbled or in the wrong order | "The pages are upside down, turn on page rotation" | Pages are turned upright before parsing. Coordinates still refer to the original page |
+| Word tracing (`enable_word_tracing`) | You need the position of individual characters, for example to highlight a word in the original or jump to it | "Parse this with word tracing" | The JSON result gets the coordinates of each character |
+
+- Mention sideways pages before parsing: parsing the same file again uses quota again.
+- Word tracing makes the result several times larger, and all of it goes into the conversation. A long document may exceed what your client accepts, so use it on short ones. For long documents, use the [SoMark CLI](https://github.com/SoMarkAI/somark-js) with `--word-tracing`, which saves the result to a file.
+- A private deployment has to support these features itself.
 
 ## Available Tools
 
@@ -86,7 +99,7 @@ Log in through the browser. Returns the link and the verification code right awa
 
 | Parameter      | Type             | Required | Default           | Description                                                         |
 | -------------- | ---------------- | -------- | ----------------- | ------------------------------------------------------------------- |
-| `region`       | `"cn" \| "ai"`   | No       | See above         | SoMark site: `cn` (somark.cn) or `ai` (somark.ai)                   |
+| `region`       | `"cn" \| "global"` | No     | See above         | SoMark site: `cn` (somark.cn, mainland China) or `global` (somark.ai, outside mainland China) |
 | `open_browser` | boolean          | No       | `true`            | Open the page in the browser of the machine this server runs on     |
 | `device_label` | string           | No       | The machine's name | Name shown in your SoMark authorization list                        |
 
@@ -100,7 +113,7 @@ Report which credential will be used: a login, an API key, or none.
 
 ### `logout`
 
-Revoke the login of this machine and delete it from the system credential store. A tier or key chosen while the server runs is dropped: the client configuration applies again.
+Revoke the login of this machine and delete it from the system credential store. A service or key chosen while the server runs is dropped: the client configuration applies again.
 
 ### `check_api_key`
 
@@ -120,14 +133,14 @@ Use an API key until the server restarts, in place of the key in effect. With a 
 
 ### `use_mode`
 
-Choose the tier until the server restarts. The assistant calls it only when you ask to switch.
+Choose the service until the server restarts. The assistant calls it only when you ask to switch.
 
 | Parameter  | Type                             | Required | Description                                                                 |
 | ---------- | -------------------------------- | -------- | --------------------------------------------------------------------------- |
-| `mode`     | `"auto" \| "oxr" \| "private"`   | Yes      | The tier                                                                    |
-| `base_url` | string                           | No       | Only for `private`: the deployment's API address. Default `SOMARK_API_BASE_URL` when it is a private deployment |
+| `mode`     | `"api" \| "oxr" \| "private"`    | Yes      | `api`: the SoMark API. `oxr`: the OXR Free API. `private`: a private deployment |
+| `base_url` | string                           | No       | Only for `private`, where it is required: the deployment's API address. A previous address is not reused |
 
-`oxr` uses the free tier of your site: `free-oxr.somark.ai` when `SOMARK_API_BASE_URL`, the login or your language points to somark.ai, else `free-oxr.somark.cn`.
+`oxr` uses the OXR Free API of your site: `free-oxr.somark.ai` when `SOMARK_API_BASE_URL`, the login or your language points to somark.ai, else `free-oxr.somark.cn`.
 
 ### `extract_document`
 
@@ -156,6 +169,8 @@ Parse PDF or image files (PNG, JPG, JPEG, BMP, TIFF, JP2, DIB, PPM, PGM, PBM, GI
 - `enable_table_image`: boolean, default `true`
 - `enable_image_understanding`: boolean, default `true`
 - `keep_header_footer`: boolean, default `false`
+- `enable_word_tracing`: boolean, default `false`. Adds `chars` (`[start, end, x1, y1, x2, y2]`) to text blocks of the JSON output and turns on the `json` format. The result is several times larger
+- `enable_page_rotate`: boolean, default `false`. Turns sideways or upside-down pages upright before parsing
 
 **Supported file formats:**
 

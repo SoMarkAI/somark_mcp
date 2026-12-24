@@ -1,6 +1,7 @@
 import { SessionStoreError } from './errors.js';
 import { tr } from './locale.js';
 import { asRecord } from './request.js';
+import { siteFromStored, storedSite } from './sites.js';
 const SESSION_LIFETIME_SECONDS = 30 * 24 * 3600;
 export function nowSeconds() {
     return Date.now() / 1000;
@@ -36,7 +37,7 @@ export function sessionFromDraft(draft, site, clientId) {
 // Compact, and without escaping non-ASCII text: Windows limits one credential to about 1280 characters.
 export function dumpSession(session) {
     return JSON.stringify({
-        site: session.site,
+        site: storedSite(session.site),
         client_id: session.clientId,
         session_id: session.sessionId,
         account_label: session.accountLabel,
@@ -62,8 +63,9 @@ export function loadSession(raw) {
         return undefined;
     const text = (key) => typeof payload[key] === 'string' ? payload[key] : undefined;
     const number = (key) => typeof payload[key] === 'number' && Number.isFinite(payload[key]) ? payload[key] : undefined;
+    const site = text('site');
     const session = {
-        site: text('site'),
+        site: site === undefined ? undefined : siteFromStored(site),
         clientId: text('client_id'),
         sessionId: number('session_id'),
         accountLabel: text('account_label'),
@@ -138,6 +140,6 @@ export class SessionStore {
     }
 }
 function entryUser(site, clientId) {
-    return `${site}:${clientId}`;
+    return `${storedSite(site)}:${clientId}`;
 }
 //# sourceMappingURL=session.js.map

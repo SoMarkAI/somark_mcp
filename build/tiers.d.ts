@@ -1,7 +1,8 @@
 import { type Site } from './auth/sites.js';
 import type { Session } from './auth/session.js';
-export type Tier = 'auto' | 'oxr' | 'private';
-/** The free tier of each site: somark.ai serves it outside mainland China. */
+/** The same names as the modes of the use_mode tool. */
+export type Tier = 'api' | 'oxr' | 'private';
+/** The OXR Free API of each site: somark.ai serves it outside mainland China. */
 export declare const OXR_BASE_URLS: Record<Site, string>;
 export declare const OXR_MAX_BYTES: number;
 export declare const OXR_MAX_PAGES = 20;
@@ -18,7 +19,7 @@ export declare function tierOf(url: string | undefined, session?: Session): Tier
 export type Route = 
 /** The official API. baseUrl is the address when there is one. */
 {
-    tier: 'auto';
+    tier: 'api';
     baseUrl?: string;
 } | {
     tier: 'oxr';
@@ -40,7 +41,7 @@ export interface RouteInputs {
 }
 /** The tier of the next request, and for a private deployment its address and key. */
 export declare function route({ baseUrl, key, session }: RouteInputs): Route;
-/** Why the free tier does not take this file, or undefined when it does. The tier would not parse all of it. */
+/** Why the OXR Free API does not take this file, or undefined when it does. It would not parse all of it. */
 export declare function oxrRefusal(filePath: string): string | undefined;
 /**
  * Pages of a PDF, read without a PDF library. Undefined when it cannot be told.

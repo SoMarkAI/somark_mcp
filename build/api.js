@@ -42,7 +42,7 @@ function runningTaskId({ data }) {
 /** Remaining pages of the account, and the pages each project used. Filters apply to the latter only. */
 export async function fetchUsage(fields) {
     if ((await currentRoute()).tier === 'oxr') {
-        throw new Error('The free tier (oxr) has no usage query.');
+        throw new Error('The OXR Free API (oxr) has no usage query. Usage belongs to the SoMark API.');
     }
     const post = await openConnection();
     const response = await post('/usage', fields);
@@ -51,11 +51,11 @@ export async function fetchUsage(fields) {
 /** Choose the tier and the credential once, so that submitting and polling use the same ones. */
 async function openConnection() {
     const way = await currentRoute();
-    if (way.tier !== 'auto') {
+    if (way.tier !== 'api') {
         if ('problem' in way) {
             throw new Error(way.problem);
         }
-        // The free tier takes no credential, and a private deployment only its own key.
+        // The OXR Free API takes no credential, and a private deployment only its own key.
         return poster(way.baseUrl, undefined, way.tier === 'private' ? way.key : undefined);
     }
     const credentials = await gatherCredentials();

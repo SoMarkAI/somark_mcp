@@ -129,7 +129,7 @@ export function useConfiguredPair(): void {
 
 /** The official API: the configured address and key when they are the official API's, else neither. */
 export function switchToOfficial(session?: Session): void {
-    if (tierOf(configuredBaseUrl(), session) === 'auto') {
+    if (tierOf(configuredBaseUrl(), session) === 'api') {
         useConfiguredPair()
     } else {
         writePair()
@@ -141,16 +141,16 @@ export interface ServerCredentials extends Credentials {
     blockedBy?: string
 }
 
-/** The address in effect when it is the official API's. Undefined when there is none, or it is the free tier or a private deployment. */
+/** The address in effect when it is the official API's. Undefined when there is none, or it is the OXR Free API or a private deployment. */
 export function officialBaseUrl(session?: Session): string | undefined {
     const { baseUrl } = currentPair()
-    return baseUrl && tierOf(baseUrl, session) === 'auto' ? baseUrl : undefined
+    return baseUrl && tierOf(baseUrl, session) === 'api' ? baseUrl : undefined
 }
 
-/** The key in effect when it came with the official API. A key set next to the free tier or a private deployment never goes there. */
+/** The key in effect when it came with the official API. A key set next to the OXR Free API or a private deployment never goes there. */
 export function officialApiKey(session?: Session): ApiKey | undefined {
     const { baseUrl, key } = currentPair()
-    return tierOf(baseUrl, session) === 'auto' ? key : undefined
+    return tierOf(baseUrl, session) === 'api' ? key : undefined
 }
 
 export async function gatherCredentials(): Promise<ServerCredentials> {
@@ -164,7 +164,7 @@ export async function gatherCredentials(): Promise<ServerCredentials> {
     return { ...chosen, use: key ? 'api_key' : 'none', blockedBy: target }
 }
 
-/** The tier of the next request: the official API, the free tier or a private deployment. */
+/** The tier of the next request: the official API, the OXR Free API or a private deployment. */
 export async function currentRoute(): Promise<Route> {
     const { baseUrl, key } = currentPair()
     // Only an address outside SoMark needs the session: it may be the one the login is for.
