@@ -76,7 +76,7 @@ SoMark MCP Server 是一个基于 Model Context Protocol (MCP) 的服务器，�
   - 中国大陆以外（含中国台湾、中国香港、中国澳门）: https://docs.somark.ai/api-reference/
 - API Key 获取:
   - 中国大陆: https://somark.cn/workbench/apikey
-  - 中国大陆以外（含中国台湾、中国香港、中国澳门）: https://somark.ai/workbench/apikey
+  - 中国大陆以外（含中国台湾、中国香港、中国澳门）: https://somark.ai/Studio/apikey
 - 购买 API 套餐:
   - 中国大陆: https://somark.cn/workbench/purchase
   - 中国大陆以外（含中国台湾、中国香港、中国澳门）: https://somark.ai/studio/purchase

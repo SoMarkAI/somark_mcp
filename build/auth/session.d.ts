@@ -37,6 +37,10 @@ export declare class SessionStore {
     save(session: Session): void;
     load(site: string, clientId: string): Session | undefined;
     delete(site: string, clientId: string): void;
+    /** A login started with --no-wait. It holds the device code, so it lives here and not in a file. */
+    savePending(clientId: string, raw: string): void;
+    loadPending(clientId: string): string | undefined;
+    deletePending(clientId: string): void;
     private guard;
 }
 //# sourceMappingURL=session.d.ts.map

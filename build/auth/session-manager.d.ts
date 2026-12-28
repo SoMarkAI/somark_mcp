@@ -1,5 +1,5 @@
 import type { AuthApp } from './app.js';
-import type { SessionDraft } from './browser-auth.js';
+import { PendingAuthorization, type SessionDraft } from './browser-auth.js';
 import { type PostJson } from './request.js';
 import { SessionStore, type Session } from './session.js';
 import { type Site } from './sites.js';
@@ -28,6 +28,12 @@ export declare class SessionManager {
     private readonly post;
     private readonly dir;
     constructor(app: AuthApp, deps?: SessionManagerDeps);
+    /** Keep a login started with --no-wait until `auth wait` finishes it. Replaces any earlier one. */
+    savePending(pending: PendingAuthorization): Promise<void>;
+    /** The login started with --no-wait, or undefined when there is none or it has expired. */
+    loadPending(): Promise<PendingAuthorization | undefined>;
+    clearPending(): Promise<void>;
+    private dropPending;
     /** The saved session, or undefined when there is none, it is past its 30 days, or the store cannot be read. */
     load(): Promise<Session | undefined>;
     /** Throws SessionStoreError when there is no usable credential store. Call before sending the user to the browser. */

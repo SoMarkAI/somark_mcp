@@ -1,4 +1,7 @@
-/** Browser approval for a project session. The device code stays in this process's memory. */
+/**
+ * Browser approval for a project session. The device code stays in this process's memory, or, for a login
+ * started with `--no-wait`, in the system credential store until `auth wait` picks it up. It is never printed.
+ */
 import type { AuthApp } from './app.js';
 import { type PostJson } from './request.js';
 export interface SessionDraft {
@@ -26,6 +29,10 @@ export declare class PendingAuthorization {
     /** Epoch milliseconds. */
     expiresAt: number, deviceCode: string);
     tokenRequest(): Record<string, string>;
+    /** For `login --no-wait`: the whole request, device code included. Only ever written to the credential store. */
+    serialize(): string;
+    /** The request `serialize` wrote, or undefined when it is unreadable or has expired. */
+    static restore(app: AuthApp, raw: string | undefined): PendingAuthorization | undefined;
 }
 export declare function startAuthorization(opts: {
     app: AuthApp;

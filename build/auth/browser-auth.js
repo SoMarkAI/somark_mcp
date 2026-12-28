@@ -53,6 +53,42 @@ export class PendingAuthorization {
     tokenRequest() {
         return { client_id: this.app.clientId, device_code: __classPrivateFieldGet(this, _PendingAuthorization_deviceCode, "f") };
     }
+    /** For `login --no-wait`: the whole request, device code included. Only ever written to the credential store. */
+    serialize() {
+        return JSON.stringify({
+            origin: this.origin,
+            verification_uri: this.verificationUri,
+            verification_code: this.verificationCode,
+            interval: this.interval,
+            expires_at: this.expiresAt,
+            device_code: __classPrivateFieldGet(this, _PendingAuthorization_deviceCode, "f"),
+        });
+    }
+    /** The request `serialize` wrote, or undefined when it is unreadable or has expired. */
+    static restore(app, raw) {
+        if (!raw)
+            return undefined;
+        let data;
+        try {
+            data = asRecord(JSON.parse(raw));
+        }
+        catch {
+            return undefined;
+        }
+        if (!data)
+            return undefined;
+        const origin = str(data.origin);
+        const verificationUri = str(data.verification_uri);
+        const verificationCode = str(data.verification_code);
+        const deviceCode = str(data.device_code);
+        const interval = Number(data.interval);
+        const expiresAt = Number(data.expires_at);
+        if (!origin || !verificationUri || !verificationCode || !deviceCode)
+            return undefined;
+        if (!Number.isInteger(interval) || interval <= 0 || !Number.isFinite(expiresAt) || expiresAt <= Date.now())
+            return undefined;
+        return new PendingAuthorization(app, origin, verificationUri, verificationCode, interval, expiresAt, deviceCode);
+    }
 }
 _PendingAuthorization_deviceCode = new WeakMap();
 export async function startAuthorization(opts) {

@@ -32,7 +32,7 @@
 - 设置了 `SOMARK_API_BASE_URL` 时按它选站点，否则按本机语言（中文：somark.cn；其他：somark.ai）。要用另一个站点，告诉助手即可。
 - 助手不应要求你把 Key 或令牌粘贴到对话里。
 
-**改用 API Key。** 没有凭据库的环境（例如容器），请在 MCP 客户端配置里设置 `SOMARK_API_KEY`。Key 在 [somark.cn/workbench/apikey](https://somark.cn/workbench/apikey)（中国大陆）或 [somark.ai/workbench/apikey](https://somark.ai/workbench/apikey)（中国大陆以外，含中国台湾、中国香港、中国澳门）获取。
+**改用 API Key。** 没有凭据库的环境（例如容器），请在 MCP 客户端配置里设置 `SOMARK_API_KEY`。Key 在 [somark.cn/workbench/apikey](https://somark.cn/workbench/apikey)（中国大陆）或 [somark.ai/Studio/apikey](https://somark.ai/Studio/apikey)（中国大陆以外，含中国台湾、中国香港、中国澳门）获取。
 
 ```json
 "env": {

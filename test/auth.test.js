@@ -34,6 +34,15 @@ afterEach(async () => {
     fs.rmSync(home, { recursive: true, force: true })
 })
 
+/** The form's fields. One sent more than once, such as output_formats, becomes an array of its values. */
+function formBody(form) {
+    const field = (name) => {
+        const values = form.getAll(name)
+        return [name, values.length > 1 ? values : values[0]]
+    }
+    return Object.fromEntries([...new Set(form.keys())].map(field))
+}
+
 /** Records every request, and refuses the bodies the real backend refuses. */
 async function startBackend() {
     const state = {
@@ -72,7 +81,7 @@ async function startBackend() {
         const raw = Buffer.concat(chunks)
         const type = req.headers['content-type'] ?? ''
         const form = type.startsWith('multipart/') ? await new Response(raw, { headers: { 'Content-Type': type } }).formData() : undefined
-        const body = form ? Object.fromEntries(form) : JSON.parse(raw.toString() || '{}')
+        const body = form ? formBody(form) : JSON.parse(raw.toString() || '{}')
         const bearer = req.headers.authorization?.replace('Bearer ', '')
         state.requests.push({ path: req.url, body, bearer, idempotencyKey: req.headers['idempotency-key'] })
 
@@ -632,7 +641,7 @@ test('word tracing is sent only when asked, turns on json and keeps the result c
     })
     const traced = await call('extract_document', { ...args, feature_config: { enable_word_tracing: true } })
     const request = backend.parses()[1]
-    assert.equal(request.body.output_formats, 'json')
+    assert.deepEqual(request.body.output_formats, ['markdown', 'json'])
     assert.equal(JSON.parse(request.body.feature_config).enable_word_tracing, true)
     assert.ok(traced.text.includes('"chars":[[0,1,10,20,30,40]]'))
     assert.equal(traced.text.includes('Note: word tracing'), false)
